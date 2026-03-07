@@ -1,5 +1,6 @@
 import queue
 import threading
+import time
 from collections import Counter
 
 task_queue = queue.Queue(maxsize=10)
@@ -25,6 +26,7 @@ class LetterCounter(threading.Thread):
         self.results = all_results
         self.lock = lock
         self.processed = 0
+        self.work_time = 0
         
     def run(self):
         while True:
@@ -43,6 +45,9 @@ class LetterCounter(threading.Thread):
                     
             except queue.Empty:
                 break
+
+        self.work_time = time.time() - start_total
+        print(f"Поток {self.id} завершил работу. Время: {self.work_time:.4f} сек.")
                 
     def count_letters(self, text):
         counter = Counter()
@@ -66,6 +71,8 @@ if __name__ == "__main__":
     all_results = []
     lock = threading.Lock()
 
+    start_total = time.time()
+
     producer_thread = threading.Thread(target=producer, args=(task_queue, NUM_THREADS))
     producer_thread.start()
 
@@ -80,9 +87,21 @@ if __name__ == "__main__":
     for t in threads:
         t.join()
 
+    start_merge = time.time()
     final_stats = merge_results(all_results)
-    print("\n" + "="*30)
-    print("АНАЛИЗ ЗАВЕРШЕН")
-    print(f"Всего кусков обработано: {len(all_results)}")
-    print(f"Топ-5 букв по частоте: {final_stats.most_common(5)}")
-    print("="*30 + "\n")
+    end_merge = time.time()
+    
+    end_total = time.time()
+
+    print("\n" + "="*45)
+    print("ОТЧЕТ О ВЫПОЛНЕНИИ:")
+    print(f"Общее время работы программы: {end_total - start_total:.4f} сек.")
+    print(f"Время компоновки (merge): {end_merge - start_merge:.6f} сек.")
+    print("-" * 45)
+    
+    for t in threads:
+        print(f"Поток-воркер {t.id}: работал {t.work_time:.4f} сек, обработал {t.processed} кусков.")
+    
+    print("-" * 45)
+    print(f"Топ-5 букв: {final_stats.most_common(5)}")
+    print("="*45)
